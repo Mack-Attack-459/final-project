@@ -80,14 +80,7 @@ footer { display: flex; justify-content: space-between; color: var(--muted); mar
 .art-card p { font-size: 13px; margin-top: 8px; }
 .art-card a { display: block; transition: transform .2s; }
 .art-card a:hover, .art-card a:focus-visible { transform: translateY(-4px); }
-.collection:has([value="painting"]:checked) .art-grid .art-card:not(.painting),
-.collection:has([value="photo"]:checked) .art-grid .art-card:not(.photo),
-.collection:has([value="available"]:checked) .art-grid .art-card:not(.available),
-.collection:has([value="sold"]:checked) .art-grid .art-card:not(.sold),
-.collection:has([value="unavailable"]:checked) .art-grid .art-card:not(.unavailable) { display: none; }
 .empty { display: none; }
-.count::before { content: none !important; }
-.art-grid [hidden] { display: none !important; }
 .collection .empty:not([hidden]) { display: block; grid-column: 1 / -1; }
 .studio-empty { grid-column: 1 / -1; padding: 22px; border: 1px dashed var(--line); border-radius: 14px; color: var(--muted); }
 .form-message { min-height: 1.5em; color: #356c4e; font-size: 14px; }
@@ -102,14 +95,6 @@ footer { display: flex; justify-content: space-between; color: var(--muted); mar
 .admin-list-item { display: flex; justify-content: space-between; gap: 18px; padding: 14px 0; border-top: 1px solid var(--line); }
 .exhibition-card { padding: 18px; margin-top: 14px; }
 .exhibition-card h3, .exhibition-card p { margin-top: 10px; }
-.collection:has([value="painting"]:checked):has([value="unavailable"]:checked) .empty,
-.collection:has([value="photo"]:checked):has(:is([value="available"], [value="sold"]):checked) .empty { display: block; grid-column: 1 / -1; }
-.count::before { content: "4 "; }
-.collection:has([value="painting"]:checked) .count::before { content: "3 "; }
-.collection:has([value="available"]:checked) .count::before { content: "2 "; }
-.collection:has(:is([value="photo"], [value="sold"], [value="unavailable"]):checked) .count::before { content: "1 "; }
-.collection:has([value="painting"]:checked):has([value="unavailable"]:checked) .count::before,
-.collection:has([value="photo"]:checked):has(:is([value="available"], [value="sold"]):checked) .count::before { content: "0 "; }
 .detail { margin-top: 38px; grid-template-columns: 620fr 628fr; gap: 64px; }
 .detail > .art { aspect-ratio: 620 / 650; }
 .detail-copy { padding-top: 36px; }
@@ -228,3 +213,29 @@ figcaption { margin-top: 14px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* Native hidden state also applies to elements with grid/flex display rules. */
+[hidden] { display: none !important; }
+.header:has(.admin-link, .studio-link) { gap: 18px; flex-wrap: wrap; height: auto; min-height: 91px; padding-block: 12px; }
+.header:has(.admin-link, .studio-link) nav { margin-left: auto; }
+.header:has(.admin-link, .studio-link) .pill { min-width: 0; padding-inline: 18px; }
+.form, .form label, .form-grid > *, .admin-grid > *, .split > * { min-width: 0; }
+.art-card h3, .artist-profile, .exhibition-card, .detail-copy { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .header:has(.admin-link, .studio-link) nav { order: 2; }
+  .header:has(.admin-link, .studio-link) .brand { flex-basis: 100%; }
+}
+
+.checkout { padding: 24px; margin-top: 24px; }
+.checkout h3 { margin: 0 0 12px; }
+.checkout p { margin-bottom: 16px; }
+.checkout .pill { margin-bottom: 12px; }
+dialog { width: min(540px, calc(100% - 32px)); max-height: calc(100svh - 32px); overflow: auto; padding: 28px; border: 1px solid var(--line); border-radius: var(--round); background: var(--paper); color: var(--ink); }
+dialog::backdrop { background: #15151580; }
+dialog h2 { margin-bottom: 20px; }
+dialog .actions { margin-top: 20px; }
+button:disabled { cursor: wait; opacity: .6; transform: none; }
+
+.artist-profile.is-active { display: grid; }
+.artists:has(.artist-profile.is-active) .artist-list,
+.artists:has(.artist-profile.is-active) .artist-jump { display: none; }

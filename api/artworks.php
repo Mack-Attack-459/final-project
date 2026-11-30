@@ -13,6 +13,10 @@ try {
             $statement->execute();
             $item = $statement->get_result()->fetch_assoc();
             if (!$item) respond(['error' => 'Artwork was not found.'], 404);
+            $placements = db()->prepare('SELECT e.exhibition_id AS id, e.exhibition_title AS title, l.location_name AS location, l.building_name AS building, l.room_number AS room, ea.display_label AS label, ea.display_position AS position FROM ExhibitionArtwork ea JOIN Exhibition e ON e.exhibition_id = ea.exhibition_id JOIN Location l ON l.location_id = e.location_id WHERE ea.artwork_id = ? ORDER BY e.start_date DESC');
+            $placements->bind_param('i', $id);
+            $placements->execute();
+            $item['exhibitions'] = $placements->get_result()->fetch_all(MYSQLI_ASSOC);
             respond(['artwork' => $item]);
         }
         if (($_GET['mine'] ?? '') === '1') {
@@ -24,7 +28,15 @@ try {
             $statement = db()->prepare($query . ' ORDER BY w.artwork_id DESC');
         }
         $statement->execute();
-        respond(['artworks' => $statement->get_result()->fetch_all(MYSQLI_ASSOC)]);
+        $items = $statement->get_result()->fetch_all(MYSQLI_ASSOC);
+        $payload = ['artworks' => $items];
+        if (($_GET['mine'] ?? '') === '1') {
+            $stats = db()->prepare("SELECT (SELECT COUNT(DISTINCT ea.exhibition_id) FROM ExhibitionArtwork ea JOIN Artwork w ON w.artwork_id = ea.artwork_id JOIN Artist ar ON ar.artist_id = w.artist_id WHERE ar.account_id = ?) AS exhibitions, (SELECT COUNT(*) FROM Sale s JOIN Artwork w ON w.artwork_id = s.artwork_id JOIN Artist ar ON ar.artist_id = w.artist_id WHERE ar.account_id = ? AND s.sale_status = 'Completed') AS sales");
+            $stats->bind_param('ii', $user['account_id'], $user['account_id']);
+            $stats->execute();
+            $payload['stats'] = $stats->get_result()->fetch_assoc();
+        }
+        respond($payload);
     }
 
     require_method('POST');
@@ -38,7 +50,7 @@ try {
     $availability = (string)($data['availability'] ?? 'Available');
     $priceText = trim((string)($data['price'] ?? ''));
     $price = $priceText === '' ? null : filter_var($priceText, FILTER_VALIDATE_FLOAT);
-    if ($title === '' || $description === '' || $medium === '' || !filter_var($image, FILTER_VALIDATE_URL) || !$year || $year < 1901 || $year > 2155 || !in_array($availability, ['Available', 'Not for Sale'], true) || ($priceText !== '' && ($price === false || $price < 0))) {
+    if ($title === '' || $description === '' || $medium === '' || !valid_image_url($image) || !$year || $year < 1901 || $year > 2155 || !in_array($availability, ['Available', 'Not for Sale'], true) || ($priceText !== '' && ($price === false || $price < 0))) {
         respond(['error' => 'Enter a title, description, medium, valid image URL, year, and valid price.'], 422);
     }
     $statement = db()->prepare('SELECT artist_id FROM Artist WHERE account_id = ?');

@@ -24,7 +24,7 @@ function db(): mysqli
     $host = getenv('CAE_DB_HOST') ?: '127.0.0.1';
     $port = (int)(getenv('CAE_DB_PORT') ?: '8889');
     $user = getenv('CAE_DB_USER') ?: 'root';
-    $pass = getenv('CAE_DB_PASS') ?: 'root';
+    $pass = getenv('CAE_DB_PASS') !== false ? getenv('CAE_DB_PASS') : 'root';
     $name = getenv('CAE_DB_NAME') ?: 'campus_artwork_exhibit';
 
     $connection = new mysqli($host, $user, $pass, $name, $port);
@@ -43,10 +43,19 @@ function respond(array $payload, int $status = 200): void
 
 function read_json(): array
 {
+    if (strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/json') {
+        respond(['error' => 'Send the request as application/json.'], 415);
+    }
     $body = file_get_contents('php://input');
     $data = json_decode($body ?: '{}', true);
-    if (!is_array($data)) respond(['error' => 'Request body must be valid JSON.'], 400);
+    if (!is_array($data) || !str_starts_with(ltrim($body ?: ''), '{')) respond(['error' => 'Request body must be valid JSON.'], 400);
     return $data;
+}
+
+function valid_image_url(string $url): bool
+{
+    return filter_var($url, FILTER_VALIDATE_URL) !== false
+        && in_array(strtolower(parse_url($url, PHP_URL_SCHEME) ?? ''), ['http', 'https'], true);
 }
 
 function require_method(string $expected): void
@@ -87,6 +96,12 @@ function require_role(string $role): array
 function handle_api_error(Throwable $error): void
 {
     error_log('Campus Artwork Exhibit API: ' . $error->getMessage());
+    if ($error instanceof mysqli_sql_exception) {
+        if ($error->getCode() === 1062) respond(['error' => 'That email, artwork placement, or display position is already in use.'], 409);
+        if (in_array($error->getCode(), [1406, 1264, 1292, 3819, 1644, 1452], true)) {
+            respond(['error' => 'Check the field lengths, values, and selected records, then try again.'], 422);
+        }
+    }
     respond(['error' => 'The request could not be completed. Check that MySQL is running and the database has been imported.'], 500);
 }
 

@@ -8,7 +8,7 @@ try {
         if (!$user) respond(['user' => null]);
         $user['profile'] = null;
         if ($user['role'] === 'Artist') {
-            $statement = db()->prepare('SELECT display_name, biography, art_medium, profile_photo_url FROM Artist WHERE account_id = ?');
+            $statement = db()->prepare('SELECT artist_id, display_name, biography, art_medium, profile_photo_url FROM Artist WHERE account_id = ?');
             $statement->bind_param('i', $user['account_id']);
             $statement->execute();
             $user['profile'] = $statement->get_result()->fetch_assoc();

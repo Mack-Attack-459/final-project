@@ -62,3 +62,29 @@ The exact video prompt is in Canvas, which currently requires signing in. For a 
 - `styles.css`: responsive layout, type, colors, focus states, and interaction styling.
 - `assets/`: artwork imagery and licensed font files.
 - `database.sql`: submitted MySQL implementation and query script.
+
+## Demo artwork checkout
+
+1. Sign in as a visitor / customer (or create a Customer account).
+2. Open **Collection**, choose an available artwork with a price, and select **Buy artwork**.
+3. Confirm the clearly labeled fake purchase. No payment details are requested and no money is charged.
+4. The app records a completed sample sale, marks the artwork Sold, and opens the customer's purchase history. Canceling makes no changes. The server rejects repeat purchases of sold or unpriced artwork.
+
+This simulation writes to the local gallery database. The schema requires an administrator to record every sale, so demo checkout uses the first active administrator as its recorder. The seeded database includes that account. This is a local class-project demo, not a payment integration.
+
+## Regression checks
+
+Use a **disposable MySQL instance** when running these tests: they create accounts, artwork, exhibition placements, and fake sales. Never import `database.sql` over a database you need to keep. Set `CAE_DB_*` for your disposable instance and run the PHP server against it, then run:
+
+```sh
+CAE_TEST_DISPOSABLE=1 CAE_TEST_URL=http://127.0.0.1:8000 python3 tests/api_smoke.py
+```
+
+The API test covers role permissions, profile persistence, validation, exhibition placements, checkout, duplicate-purchase protection, purchase history, and artist statistics. The browser test also covers signup, filters, checkout cancellation and confirmation, profile navigation, and desktop/mobile layout overflow:
+
+```sh
+# Requires a local Playwright installation and its Chromium browser.
+CAE_TEST_DISPOSABLE=1 CAE_TEST_URL=http://127.0.0.1:8000 node tests/browser_smoke.cjs
+```
+
+`PLAYWRIGHT_MODULE` can point to an existing Playwright package, and `CHROME_PATH` can select an installed Chrome executable. Browser tests replace external sample image responses with a local image to keep them independent of third-party hosts. The app itself falls back to local artwork when image URLs fail.

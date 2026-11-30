@@ -38,7 +38,7 @@ try {
         $start = (string)($data['startDate'] ?? '');
         $end = (string)($data['endDate'] ?? '');
         $status = (string)($data['status'] ?? 'Planned');
-        if (!$locationId || $title === '' || $description === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $end) || $end < $start || !in_array($status, ['Planned', 'Open', 'Closed'], true)) {
+        if (!$locationId || $title === '' || $description === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $end) || !checkdate((int)substr($start, 5, 2), (int)substr($start, 8, 2), (int)substr($start, 0, 4)) || !checkdate((int)substr($end, 5, 2), (int)substr($end, 8, 2), (int)substr($end, 0, 4)) || $end < $start || !in_array($status, ['Planned', 'Open', 'Closed'], true)) {
             respond(['error' => 'Enter a title, description, valid date range, location, and exhibition status.'], 422);
         }
         $statement = $connection->prepare('INSERT INTO Exhibition (location_id, exhibition_title, description, start_date, end_date, exhibition_status) VALUES (?, ?, ?, ?, ?, ?)');
@@ -51,6 +51,10 @@ try {
         $artworkId = filter_var($data['artworkId'] ?? null, FILTER_VALIDATE_INT);
         $customerId = filter_var($data['customerId'] ?? null, FILTER_VALIDATE_INT);
         if (!$artworkId || !$customerId) respond(['error' => 'Choose an artwork and customer.'], 422);
+        $customer = $connection->prepare("SELECT c.customer_id FROM Customer c JOIN Account a ON a.account_id = c.account_id WHERE c.customer_id = ? AND a.account_status = 'Active'");
+        $customer->bind_param('i', $customerId);
+        $customer->execute();
+        if (!$customer->get_result()->fetch_assoc()) respond(['error' => 'Choose an active customer.'], 422);
         $connection->begin_transaction();
         try {
             $lock = $connection->prepare("SELECT asking_price, availability_status FROM Artwork WHERE artwork_id = ? FOR UPDATE");
