@@ -26,6 +26,10 @@ try {
     $last = trim((string)($data['lastName'] ?? $user['last_name']));
     $email = strtolower(trim((string)($data['email'] ?? $user['email'])));
     if ($first === '' || $last === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) respond(['error' => 'Enter a first name, last name, and valid email.'], 422);
+    $photo = trim((string)($data['photoUrl'] ?? $user['profile_photo_url'] ?? ''));
+    if ($photo !== '' && (!valid_image_url($photo) || strlen($photo) > 2048)) {
+        respond(['error' => 'Use a valid HTTP(S) profile picture URL, or leave it blank.'], 422);
+    }
     // Contact-only updates must retain the artist's existing public profile.
     if ($user['role'] === 'Artist') {
         $statement = db()->prepare('SELECT artist_id, display_name, biography, art_medium, profile_photo_url FROM Artist WHERE account_id = ?');
@@ -43,8 +47,8 @@ try {
     $connection = db();
     $connection->begin_transaction();
     try {
-        $account = $connection->prepare('UPDATE Account SET first_name = ?, last_name = ?, email = ? WHERE account_id = ?');
-        $account->bind_param('sssi', $first, $last, $email, $user['account_id']);
+        $account = $connection->prepare('UPDATE Account SET first_name = ?, last_name = ?, email = ?, profile_photo_url = ? WHERE account_id = ?');
+        $account->bind_param('ssssi', $first, $last, $email, $photo, $user['account_id']);
         $account->execute();
         if ($user['role'] === 'Artist') {
             $statement = $connection->prepare('UPDATE Artist SET display_name = ?, biography = ?, art_medium = ?, profile_photo_url = ? WHERE account_id = ?');

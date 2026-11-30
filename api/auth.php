@@ -76,7 +76,7 @@ try {
     if ($action === 'signin') {
         $email = strtolower(trim((string)($data['email'] ?? '')));
         $password = (string)($data['password'] ?? '');
-        $statement = db()->prepare('SELECT account_id, first_name, last_name, email, password_hash, role FROM Account WHERE email = ? AND account_status = \'Active\'');
+        $statement = db()->prepare('SELECT account_id, first_name, last_name, email, password_hash, role, profile_photo_url FROM Account WHERE email = ? AND account_status = \'Active\'');
         $statement->bind_param('s', $email);
         $statement->execute();
         $user = $statement->get_result()->fetch_assoc();

@@ -97,3 +97,15 @@ CAE_TEST_DISPOSABLE=1 CAE_TEST_URL=http://127.0.0.1:8000 node tests/browser_smok
 - Artists can delete their own artwork from their public profile or studio after confirming. Deletion removes its exhibition placements too. Any artwork with a recorded sale is protected to preserve purchase history. Other users cannot delete it.
 
 Run `tests/profile_features.cjs` using the same disposable-database and Playwright environment described above to verify these flows. Optional `CAE_SCREENSHOT_DIR` saves desktop and mobile screenshots.
+
+## Account profile pictures
+
+On **My account**, paste an HTTP(S) image URL into **Profile picture URL**, review the preview, and select **Save details**. Clear the field and save to remove the photo. Artist account photos are shared with their public artist profile. This uses image links, without file uploads.
+
+For an existing database, apply this additive migration once (it is safe to re-run). It preserves existing accounts, artwork, and sales:
+
+```sh
+mysql -h 127.0.0.1 -P 8889 -u root -p campus_artwork_exhibit < migrations/001_account_profile_photo.sql
+```
+
+New databases created from `database.sql` already have the photo column. Avoid re-importing `database.sql` into an existing database because that script resets it.

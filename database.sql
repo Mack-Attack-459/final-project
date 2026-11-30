@@ -15,6 +15,7 @@ CREATE TABLE `Account` (
     `last_name` VARCHAR(60) NOT NULL,
     `email` VARCHAR(254) NOT NULL UNIQUE,
     `password_hash` VARCHAR(255) NOT NULL,
+    `profile_photo_url` VARCHAR(2048) NULL,
     `role` VARCHAR(20) NOT NULL,
     `account_status` VARCHAR(10) NOT NULL DEFAULT 'Active',
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

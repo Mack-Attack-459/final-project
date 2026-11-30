@@ -33,11 +33,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .brand span { font-weight: 700; }
 nav { display: flex; gap: clamp(20px, 3.82vw, 55px); font-size: 14px; }
 nav a:hover, nav a[aria-current], .form-switch:hover, .artist-profile p a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.pill { border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); min-height: 52px; padding: 0 27px; display: inline-flex; align-items: center; justify-content: center; font: 700 14px/1.2 var(--sans); text-align: center; cursor: pointer; transition: background .2s, color .2s, transform .2s, border-color .2s; }
+.pill { border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); min-height: 52px; padding: 12px 27px; max-width: 100%; display: inline-flex; align-items: center; justify-content: center; font: 700 14px/1.2 var(--sans); text-align: center; cursor: pointer; transition: background .2s, color .2s, transform .2s, border-color .2s; }
 .header .pill { min-width: 156px; }
 .solid, .filters label:has(:checked) { background: var(--ink); color: white; border-color: var(--ink); }
-.pill:hover { background: #eeebe5; border-color: #c8c1b6; transform: translateY(-2px); }
-.pill.solid:hover, .filters label:has(:checked):hover { background: #35312c; border-color: #35312c; }
+.pill:hover:not(:disabled) { background: #eeebe5; border-color: #c8c1b6; transform: translateY(-2px); }
+.pill.solid:hover:not(:disabled), .filters label:has(:checked):hover { background: #35312c; border-color: #35312c; }
 .pill:active { transform: translateY(0); }
 .intro { position: relative; padding-top: 38px; }
 .intro h1 { margin-top: 13px; }
@@ -78,8 +78,8 @@ footer { display: flex; justify-content: space-between; color: var(--muted); mar
 .art-card .art { aspect-ratio: 304 / 290; }
 .art-card h3 { margin-top: 14px; }
 .art-card p { font-size: 13px; margin-top: 8px; }
-.art-card a { display: block; transition: transform .2s; }
-.art-card a:hover, .art-card a:focus-visible { transform: translateY(-4px); }
+.art-card > a:not(.pill) { display: block; transition: transform .2s; }
+.art-card > a:not(.pill):hover, .art-card > a:not(.pill):focus-visible { transform: translateY(-4px); }
 .empty { display: none; }
 .collection .empty:not([hidden]) { display: block; grid-column: 1 / -1; }
 .studio-empty { grid-column: 1 / -1; padding: 22px; border: 1px dashed var(--line); border-radius: 14px; color: var(--muted); }
@@ -146,7 +146,7 @@ footer { display: flex; justify-content: space-between; color: var(--muted); mar
 .work-form figure .art { aspect-ratio: 420 / 485; }
 .page-edit-profile .work-form > .art { aspect-ratio: 420 / 540; }
 figcaption { margin-top: 14px; }
-.form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 32px; }
+.form-grid { display: grid; gap: 22px; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 32px; }
 .wide { grid-column: 1 / -1; }
 .studio { margin-top: 40px; }
 .metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) minmax(0,1.55fr); align-items: center; gap: 24px; }
@@ -154,7 +154,7 @@ figcaption { margin-top: 14px; }
 .stat strong { font: 700 34px var(--serif); }
 .stat span { color: var(--muted); margin-top: 10px; }
 .studio > h2 { margin: 32px 0 24px; }
-.studio-grid { display: grid; grid-template-columns: 304fr 304fr 640fr; gap: 32px; }
+.studio-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 32px; }
 .sale { padding: 26px 30px; align-self: start; }
 .sale h2, .sale p { margin-bottom: 12px; }
 .sale .pill { margin-top: 14px; }
@@ -234,7 +234,8 @@ dialog { width: min(540px, calc(100% - 32px)); max-height: calc(100svh - 32px); 
 dialog::backdrop { background: #15151580; }
 dialog h2 { margin-bottom: 20px; }
 dialog .actions { margin-top: 20px; }
-button:disabled { cursor: wait; opacity: .6; transform: none; }
+button:disabled { cursor: not-allowed; opacity: .6; transform: none; }
+button[aria-busy="true"] { cursor: wait; }
 
 .artist-profile.is-active { display: grid; }
 .artists:has(.artist-profile.is-active) .artist-list,
@@ -291,3 +292,43 @@ button:disabled { cursor: wait; opacity: .6; transform: none; }
   .exhibition-pagination { gap: 10px; }
   .exhibition-pagination .pill { padding-inline: 18px; }
 }
+
+/* Shared final layout and action alignment. */
+.pill { flex-shrink: 0; white-space: normal; overflow-wrap: anywhere; }
+.actions { align-items: center; }
+.actions > .pill { max-width: 100%; }
+.intro:has(> .pill) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 32px; }
+.intro:has(> .pill) > .eyebrow { grid-column: 1 / -1; }
+.intro:has(> .pill) > h1, .intro:has(> .pill) > .lead { grid-column: 1; }
+.intro > .pill { position: static; grid-column: 2; grid-row: 2 / 4; align-self: center; min-width: 0; max-width: 296px; }
+.form-message:empty { min-height: 0; margin: 0; }
+.artist-row > *, .admin-list-item > *, .purchase > * { min-width: 0; overflow-wrap: anywhere; }
+.admin-list-item { align-items: baseline; }
+.exhibition-tile-copy .pill { display: inline-flex; }
+@media (max-width: 1100px) {
+  .intro:has(> .pill) { grid-template-columns: minmax(0, 1fr); }
+  .intro > .pill { grid-column: 1; grid-row: auto; justify-self: start; margin-top: 20px; }
+}
+@media (min-width: 761px) and (max-width: 1050px) {
+  .header { height: auto; flex-wrap: wrap; padding-block: 16px; gap: 16px; }
+  .header nav { order: 2; flex-basis: 100%; justify-content: space-between; }
+}
+@media (max-width: 760px) {
+  .header .pill { min-height: 44px; }
+  .header nav a { min-height: 44px; display: inline-flex; align-items: center; }
+  .brand { min-width: 0; }
+  .brand span { white-space: normal; max-width: 130px; }
+}
+@media (max-width: 480px) {
+  .form-grid, .studio-grid, .metrics, .admin-grid { grid-template-columns: minmax(0,1fr); }
+  .artist-row { grid-template-columns: minmax(0,1fr) auto; padding-block: 16px; }
+  .artist-row > strong { grid-column: 1; }
+  .artist-row > small { grid-column: 1; }
+  .artist-row > .pill { grid-column: 2; grid-row: 1 / 3; }
+  .artist-labels { display: none; }
+  .header { gap: 8px; }
+  .header > .pill { padding-inline: 12px; }
+  footer { flex-wrap: wrap; }
+}
+.account-photo-preview { width: 150px; max-width: 100%; }
+.account-photo-preview .profile-photo { width: 100%; }

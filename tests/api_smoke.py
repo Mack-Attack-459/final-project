@@ -76,6 +76,15 @@ call(admin, 'admin.php', {**placement, 'artworkId': unsellable, 'position': 2}, 
 call(artist, 'artworks.php', {'artworkId': unsellable}, method='DELETE')
 call(visitor, 'artworks.php?id=' + str(unsellable), status=404)
 assert len(call(visitor, 'exhibitions.php?id=' + str(show))['exhibition']['artworks']) == 1
+# Account photos persist for customer accounts and sync with public artist profiles.
+call(customer, 'profile.php', {'photoUrl': 'https://example.edu/customer-photo.png'})
+assert call(customer, 'auth.php')['user']['profile_photo_url'] == 'https://example.edu/customer-photo.png'
+call(customer, 'profile.php', {'photoUrl': 'javascript:alert(1)'}, 422)
+call(customer, 'profile.php', {'photoUrl': ''})
+assert call(customer, 'profile.php')['user']['profile_photo_url'] == ''
+call(artist, 'profile.php', {'photoUrl': 'https://example.edu/artist-photo.png'})
+artist_profile = call(artist, 'profile.php')['user']
+assert artist_profile['profile_photo_url'] == artist_profile['profile']['profile_photo_url'] == 'https://example.edu/artist-photo.png'
 call(customer, 'auth.php', {'action': 'signout'})
 assert call(customer, 'auth.php')['user'] is None
 call(customer, 'purchases.php', status=401)

@@ -74,7 +74,7 @@ function signed_in_user(bool $required = true): ?array
         if ($required) respond(['error' => 'Please sign in first.'], 401);
         return null;
     }
-    $statement = db()->prepare('SELECT account_id, first_name, last_name, email, role FROM Account WHERE account_id = ? AND account_status = \'Active\'');
+    $statement = db()->prepare('SELECT account_id, first_name, last_name, email, role, profile_photo_url FROM Account WHERE account_id = ? AND account_status = \'Active\'');
     $statement->bind_param('i', $id);
     $statement->execute();
     $user = $statement->get_result()->fetch_assoc();

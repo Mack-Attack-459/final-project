@@ -37,6 +37,17 @@
   }
 
   const request = (path, body, method = "POST") => api(path, { method, body: JSON.stringify(body) });
+  async function formRequest(form, path, payload) {
+    const buttons = [...form.querySelectorAll('button:not([type="button"])')];
+    form.setAttribute("aria-busy", "true");
+    buttons.forEach(button => { button.disabled = true; button.setAttribute("aria-busy", "true"); });
+    try { return await request(path, payload); }
+    finally {
+      form.removeAttribute("aria-busy");
+      buttons.forEach(button => { button.disabled = false; button.removeAttribute("aria-busy"); });
+    }
+  }
+
   const setMessage = (form, text, isError = false) => {
     const target = form.querySelector(".form-message");
     if (!target) return;
@@ -87,12 +98,18 @@
     if (next && /^artwork\.html\?id=[1-9]\d*$/.test(next)) {
       document.querySelectorAll(".form-switch").forEach(link => { link.href += `?next=${encodeURIComponent(next)}`; });
     }
+    document.addEventListener("submit", event => {
+      if (event.target.getAttribute("aria-busy") === "true") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    }, true);
     const signup = document.querySelector('[data-form="signup"]');
     signup?.addEventListener("submit", async event => {
       event.preventDefault();
       const data = new FormData(signup);
       try {
-        const result = await request("auth.php", {
+        const result = await formRequest(signup, "auth.php", {
           action: "signup", firstName: data.get("firstName"), lastName: data.get("lastName"),
           email: data.get("email"), password: data.get("password"), role: data.get("role")
         });
@@ -107,7 +124,7 @@
       event.preventDefault();
       const data = new FormData(signin);
       try {
-        const result = await request("auth.php", { action: "signin", email: data.get("email"), password: data.get("password") });
+        const result = await formRequest(signin, "auth.php", { action: "signin", email: data.get("email"), password: data.get("password") });
         activeUser = result.user;
         const next = new URLSearchParams(location.search).get("next");
         location.href = activeUser.role === "Customer" && next && /^artwork\.html\?id=[1-9]\d*$/.test(next) ? next : activeUser.role === "Artist" ? "studio.html" : activeUser.role === "Administrator" ? "admin.html" : "account.html";
@@ -149,7 +166,7 @@
     form.addEventListener("submit", async event => {
       event.preventDefault();
       try {
-        await request("profile.php", {
+        await formRequest(form, "profile.php", {
           firstName: user.first_name, lastName: user.last_name, email: user.email,
           displayName: form.elements.displayName.value.trim(), medium: form.elements.medium.value.trim(),
           photoUrl: form.elements.photoUrl.value.trim(), biography: form.elements.biography.value.trim()
@@ -172,7 +189,7 @@
       event.preventDefault();
       const data = new FormData(form);
       try {
-        await request("artworks.php", {
+        await formRequest(form, "artworks.php", {
           title: data.get("title"), imageUrl: data.get("imageUrl"), medium: data.get("medium"),
           year: data.get("year"), price: data.get("price"), description: data.get("description"), availability: data.get("availability")
         });
@@ -277,13 +294,15 @@
     document.querySelector(".page-account .intro h1").textContent = `Hello, ${user.first_name}.`;
     const section = document.querySelector(".account > section");
     const customer = user.profile || {};
-    section.innerHTML = `<form class="form" data-form="contact"><h2>Contact details</h2><label for="email-address">Email address<input type="email" id="email-address" name="email" value="${escapeHTML(user.email)}" required></label>${user.role === "Customer" ? `<label for="phone-number">Phone number (optional)<input type="tel" id="phone-number" name="phone" maxlength="25" value="${escapeHTML(customer.phone_number || "")}"></label>` : ""}<div class="actions"><button class="pill solid">Save details</button><a class="pill" href="index.html" data-signout>Sign out</a></div><p class="form-message" role="status" aria-live="polite"></p></form>`;
+    section.innerHTML = `<form method="post" class="form" data-form="contact"><h2>Account profile</h2><div class="account-photo-preview"></div><label for="account-photo-url">Profile picture URL (optional)<input type="url" id="account-photo-url" name="photoUrl" maxlength="2048" placeholder="https://example.com/my-photo.jpg" value="${escapeHTML(user.profile_photo_url || user.profile?.profile_photo_url || "")}"></label><small>Paste an image link to add a picture. Clear the field and save to remove it.</small><label for="email-address">Email address<input type="email" id="email-address" name="email" value="${escapeHTML(user.email)}" required></label>${user.role === "Customer" ? `<label for="phone-number">Phone number (optional)<input type="tel" id="phone-number" name="phone" maxlength="25" value="${escapeHTML(customer.phone_number || "")}"></label>` : ""}<div class="actions"><button class="pill solid">Save details</button><a class="pill" href="index.html" data-signout>Sign out</a></div><p class="form-message" role="status" aria-live="polite"></p></form>`;
+    bindPhotoPreview(section);
     section.querySelector("form").addEventListener("submit", async event => {
       event.preventDefault();
       const form = event.currentTarget;
       try {
-        await request("profile.php", { firstName: user.first_name, lastName: user.last_name, email: form.elements.email.value, phone: form.elements.phone?.value || "" });
+        await formRequest(form, "profile.php", { firstName: user.first_name, lastName: user.last_name, email: form.elements.email.value, phone: form.elements.phone?.value || "", photoUrl: form.elements.photoUrl.value.trim() });
         user.email = form.elements.email.value.trim();
+        user.profile_photo_url = form.elements.photoUrl.value.trim();
         setMessage(form, "Your contact details were saved.");
         updateNavigation();
       } catch (error) { setMessage(form, error.message, true); }
@@ -306,9 +325,20 @@
   }
 
   function artistPhoto(artist) {
-    // Seed photo URLs are placeholders; reserve the space until a real photo is set.
     const hasPhoto = artist.photoUrl && !/^https?:\/\/example\.edu\//i.test(artist.photoUrl);
     return `<div class="profile-photo" aria-label="Profile picture for ${escapeHTML(artist.displayName)}"><span>Profile picture</span>${hasPhoto ? `<img src="${escapeHTML(artist.photoUrl)}" alt="${escapeHTML(artist.displayName)}">` : ""}</div>`;
+  }
+
+  function bindPhotoPreview(root) {
+    const input = root.querySelector('[name="photoUrl"]');
+    const target = root.querySelector(".account-photo-preview");
+    if (!input || !target) return;
+    const update = () => {
+      target.innerHTML = artistPhoto({ displayName: activeUser.first_name, photoUrl: input.value.trim() });
+      target.querySelector("img")?.addEventListener("error", event => event.currentTarget.remove(), { once: true });
+    };
+    input.addEventListener("input", update);
+    update();
   }
 
   function bindArtworkDeletion() {
@@ -416,7 +446,9 @@
         exhibitionLink.hidden = !item.exhibitions?.length;
         if (item.exhibitions?.length) exhibitionLink.href = `exhibition.html?id=${Number(item.exhibitions[0].id)}`;
       }
-      copy.querySelector(".asking").textContent = item.availability === "Available" ? `Asking price · ${money(item.price)}` : item.availability;
+      copy.querySelector(".asking").textContent = item.availability === "Available" ? (item.price == null ? "Price not listed" : `Asking price · ${money(item.price)}`) : item.availability;
+      copy.querySelector('.actions a[href^="artists.html"]').textContent = "Meet the artist →";
+      if (exhibitionLink) exhibitionLink.textContent = "View exhibition";
       copy.querySelector('.actions a[href^="artists.html"]').href = `artists.html#database-artist-${Number(item.artist_id)}`;
       setupDemoCheckout(item, copy);
       setupImageFallbacks(document.querySelector(".detail"));
@@ -553,7 +585,7 @@
       if (formType === "sale") payload = { action: "recordSale", artworkId: data.get("artworkId"), customerId: data.get("customerId") };
       if (formType === "placement") payload = { action: "assignArtwork", exhibitionId: data.get("exhibitionId"), artworkId: data.get("artworkId"), label: data.get("label"), position: data.get("position") };
       try {
-        await request("admin.php", payload);
+        await formRequest(form, "admin.php", payload);
         setMessage(form, formType === "sale" ? "Sale recorded. The artwork is now marked sold." : formType === "placement" ? "Artwork placement saved." : "Saved to the database.");
         if (formType === "location" || formType === "sale" || formType === "placement") form.reset();
         await refresh();
