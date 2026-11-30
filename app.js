@@ -9,8 +9,9 @@
     root.querySelectorAll("img:not([data-fallback-bound])").forEach(image => {
       image.dataset.fallbackBound = "true";
       const fallback = () => {
-        if (image.src.endsWith("/assets/bloom.png")) return;
-        image.src = "assets/bloom.png";
+        const fallbackSource = image.dataset.fallbackSrc || "assets/bloom.png";
+        if (image.src.endsWith(`/${fallbackSource}`)) return;
+        image.src = fallbackSource;
       };
       image.addEventListener("error", fallback);
       if (image.complete && image.naturalWidth === 0) fallback();
@@ -492,7 +493,12 @@
       let page = 0;
       const draw = () => {
         const items = remaining.slice(page * 5, page * 5 + 5);
-        gallery.innerHTML = `${requested ? '<h2>More exhibitions</h2>' : ''}<div class="exhibition-card-grid">${items.map((item, index) => `<article class="panel exhibition-tile"><div class="exhibition-cover cover-${index % 5}" aria-hidden="true"><span>${escapeHTML(item.status)}</span><strong>${escapeHTML(item.title)}</strong></div><div class="exhibition-tile-copy"><p class="eyebrow">${escapeHTML(item.startDate)} – ${escapeHTML(item.endDate)}</p><h2><a href="exhibition.html?id=${Number(item.id)}">${escapeHTML(item.title)}</a></h2><p>${escapeHTML(item.description)}</p><p>${escapeHTML(item.location)} · ${escapeHTML(item.building)}, ${roomLabel(item.room)}</p><a class="pill" href="exhibition.html?id=${Number(item.id)}">Explore exhibition · ${Number(item.artworkCount)} ${Number(item.artworkCount) === 1 ? "work" : "works"} →</a></div></article>`).join("") || '<p>No exhibitions have been created yet.</p>'}</div>${remaining.length > 5 ? `<nav class="exhibition-pagination" aria-label="Exhibition pages"><button type="button" class="pill" data-prev ${page === 0 ? "disabled" : ""}>Previous</button><span role="status">Page ${page + 1} of ${Math.ceil(remaining.length / 5)}</span><button type="button" class="pill" data-next ${(page + 1) * 5 >= remaining.length ? "disabled" : ""}>Next</button></nav>` : ""}`;
+        gallery.innerHTML = `${requested ? '<h2>More exhibitions</h2>' : ''}<div class="exhibition-card-grid">${items.map((item, index) => {
+          const fallback = ["assets/feature.png", "assets/bloom.png", "assets/roots.png", "assets/horizons.png", "assets/together.png"][index % 5];
+          const source = item.previewImage && !/^https?:\/\/example\.edu\//i.test(item.previewImage) ? item.previewImage : fallback;
+          return `<article class="art-card exhibition-tile"><a href="exhibition.html?id=${Number(item.id)}"><img class="art" src="${escapeHTML(source)}" data-fallback-src="${fallback}" alt="Artwork preview for ${escapeHTML(item.title)}" loading="lazy"><h2>${escapeHTML(item.title)}</h2></a><div class="exhibition-tile-copy"><p class="eyebrow">${escapeHTML(item.status.toUpperCase())} · ${escapeHTML(item.startDate)} – ${escapeHTML(item.endDate)}</p><p>${escapeHTML(item.description)}</p><p>${escapeHTML(item.location)} · ${escapeHTML(item.building)}, ${roomLabel(item.room)}</p><a class="pill" href="exhibition.html?id=${Number(item.id)}">View exhibition · ${Number(item.artworkCount)} ${Number(item.artworkCount) === 1 ? "work" : "works"} →</a></div></article>`;
+        }).join("") || '<p>No exhibitions have been created yet.</p>'}</div>${remaining.length > 5 ? `<nav class="exhibition-pagination" aria-label="Exhibition pages"><button type="button" class="pill" data-prev ${page === 0 ? "disabled" : ""}>Previous</button><span role="status">Page ${page + 1} of ${Math.ceil(remaining.length / 5)}</span><button type="button" class="pill" data-next ${(page + 1) * 5 >= remaining.length ? "disabled" : ""}>Next</button></nav>` : ""}`;
+        setupImageFallbacks(gallery);
         gallery.querySelector("[data-prev]")?.addEventListener("click", () => { page--; draw(); });
         gallery.querySelector("[data-next]")?.addEventListener("click", () => { page++; draw(); });
       };

@@ -74,7 +74,7 @@ const base = process.env.CAE_TEST_URL || 'http://127.0.0.1:8000';
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     if (process.env.CAE_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.CAE_SCREENSHOT_DIR}/exhibitions-${width}.png`, fullPage: true });
   }
-  await page.locator('.exhibition-tile h2 a').first().click();
+  await page.locator('.exhibition-tile > a').first().click();
   await page.locator('.exhibition-location').waitFor();
   assert.deepEqual(errors, []);
   await browser.close();
