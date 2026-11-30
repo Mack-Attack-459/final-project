@@ -39,6 +39,42 @@ try {
         respond($payload);
     }
 
+    if ($_SERVER['REQUEST_METHOD'] === 'DELETE') {
+        $user = require_role('Artist');
+        $data = read_json();
+        $id = filter_var($data['artworkId'] ?? null, FILTER_VALIDATE_INT);
+        if (!$id || $id < 1) respond(['error' => 'Choose a valid artwork.'], 422);
+        $connection = db();
+        $connection->begin_transaction();
+        try {
+            $statement = $connection->prepare('SELECT w.artwork_id FROM Artwork w JOIN Artist ar ON ar.artist_id = w.artist_id WHERE w.artwork_id = ? AND ar.account_id = ? FOR UPDATE');
+            $statement->bind_param('ii', $id, $user['account_id']);
+            $statement->execute();
+            if (!$statement->get_result()->fetch_assoc()) {
+                $connection->rollback();
+                respond(['error' => 'Artwork was not found in your profile.'], 404);
+            }
+            $statement = $connection->prepare('SELECT sale_id FROM Sale WHERE artwork_id = ? LIMIT 1');
+            $statement->bind_param('i', $id);
+            $statement->execute();
+            if ($statement->get_result()->fetch_assoc()) {
+                $connection->rollback();
+                respond(['error' => 'Artwork with a recorded sale cannot be deleted. Its purchase history must be retained.'], 409);
+            }
+            $statement = $connection->prepare('DELETE FROM ExhibitionArtwork WHERE artwork_id = ?');
+            $statement->bind_param('i', $id);
+            $statement->execute();
+            $statement = $connection->prepare('DELETE FROM Artwork WHERE artwork_id = ?');
+            $statement->bind_param('i', $id);
+            $statement->execute();
+            $connection->commit();
+            respond(['ok' => true]);
+        } catch (Throwable $error) {
+            $connection->rollback();
+            throw $error;
+        }
+    }
+
     require_method('POST');
     $user = require_role('Artist');
     $data = read_json();

@@ -1,0 +1,82 @@
+/* Run only against a disposable database: creates accounts and deletes test artwork. */
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+assert.equal(process.env.CAE_TEST_DISPOSABLE, '1');
+const base = process.env.CAE_TEST_URL || 'http://127.0.0.1:8000';
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+  const context = await browser.newContext();
+  const errors = [];
+  const image = fs.readFileSync(path.join(__dirname, '../assets/bloom.png'));
+  await context.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.fulfill({ contentType: 'image/png', body: image }));
+  const page = await context.newPage();
+  page.on('pageerror', error => errors.push(error.message));
+  const post = async (client, endpoint, data) => {
+    const response = await client.request.post(`${base}/api/${endpoint}`, { data });
+    const result = await response.json();
+    assert(response.ok(), JSON.stringify(result));
+    return result;
+  };
+  const key = Date.now();
+  await post(context, 'auth.php', { action: 'signup', firstName: 'Profile', lastName: String(key), email: `profile${key}@example.edu`, password: 'test-password-01!', role: 'Artist' });
+  await post(context, 'profile.php', { displayName: `Search Artist ${key}`, medium: 'Photography', biography: 'A profile description for testing artwork and recommendations.', photoUrl: '' });
+  const work = await post(context, 'artworks.php', { title: `Delete test ${key}`, medium: 'Photography', description: 'Test preview artwork.', year: 2026, imageUrl: 'https://example.edu/test.png', price: '10', availability: 'Available' });
+  await page.goto(base + '/index.html', { waitUntil: 'networkidle' });
+  assert.equal(await page.locator('.hero a[href="sign-in.html"]').count(), 0);
+  await page.getByRole('link', { name: 'Visit your studio' }).waitFor();
+  await page.goto(base + '/artists.html', { waitUntil: 'networkidle' });
+  const search = page.getByRole('searchbox', { name: 'Find an artist' });
+  await search.fill(`search ARTIST ${key}`);
+  assert.equal(await page.locator('.artist-row:visible').count(), 1);
+  await search.fill('photography');
+  assert(await page.locator('.artist-row:visible').count() > 0);
+  await search.fill('no-such-artist-ever');
+  assert(await page.locator('.artist-search-empty').isVisible());
+  await search.fill(`Search Artist ${key}`);
+  await page.getByRole('link', { name: `View profile for Search Artist ${key}` }).click();
+  const profile = page.locator('.artist-profile.is-active');
+  assert((await profile.locator('.artist-bio').textContent()).includes('profile description'));
+  assert.equal(await profile.locator('.profile-intro .profile-photo').count(), 1);
+  assert.equal(await profile.locator('.profile-intro .profile-photo img').count(), 0);
+  assert.equal(await profile.locator('.profile-work-grid .art-card').count(), 1);
+  assert.equal(await profile.locator('.similar-card').count(), 3);
+  assert((await profile.locator('.similar-card').first().textContent()).includes('Photography'));
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    if (process.env.CAE_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.CAE_SCREENSHOT_DIR}/artist-profile-${width}.png`, fullPage: true });
+  }
+  const outsider = await browser.newContext();
+  await post(outsider, 'auth.php', { action: 'signup', firstName: 'Other', lastName: 'Artist', email: `other${key}@example.edu`, password: 'test-password-01!', role: 'Artist' });
+  assert.equal((await outsider.request.delete(base + '/api/artworks.php', { data: { artworkId: work.id } })).status(), 404);
+  const otherPage = await outsider.newPage();
+  await otherPage.route('https://**', route => route.fulfill({ contentType: 'image/png', body: image }));
+  await otherPage.goto(page.url(), { waitUntil: 'networkidle' });
+  assert.equal(await otherPage.locator('.artist-profile.is-active [data-delete-artwork]').count(), 0);
+  page.once('dialog', dialog => dialog.dismiss());
+  await profile.getByRole('button', { name: 'Delete artwork', exact: true }).click();
+  assert.equal((await context.request.get(`${base}/api/artworks.php?id=${work.id}`)).status(), 200);
+  page.once('dialog', dialog => dialog.accept());
+  await profile.getByRole('button', { name: 'Delete artwork', exact: true }).click();
+  await page.waitForLoadState('networkidle');
+  await page.locator('.artist-profile.is-active .profile-work-grid').getByText('No artwork listed yet.').waitFor();
+  assert.equal((await context.request.get(`${base}/api/artworks.php?id=${work.id}`)).status(), 404);
+  await page.goto(base + '/exhibition.html', { waitUntil: 'networkidle' });
+  assert.equal(await page.locator('.exhibition-tile').count(), 5);
+  const firstTitle = await page.locator('.exhibition-tile h2').first().textContent();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  assert.notEqual(await page.locator('.exhibition-tile h2').first().textContent(), firstTitle);
+  await page.getByRole('button', { name: 'Previous', exact: true }).click();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    if (process.env.CAE_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.CAE_SCREENSHOT_DIR}/exhibitions-${width}.png`, fullPage: true });
+  }
+  await page.locator('.exhibition-tile h2 a').first().click();
+  await page.locator('.exhibition-location').waitFor();
+  assert.deepEqual(errors, []);
+  await browser.close();
+  console.log('PASS: signed-in home CTA, artist search/empty states, biography, blank photo, artwork preview, 3 related artists, owner-only deletion and cancellation, five exhibitions, pagination, detail navigation, mobile layouts.');
+})().catch(error => { console.error(error); process.exit(1); });

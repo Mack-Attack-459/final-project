@@ -88,3 +88,12 @@ CAE_TEST_DISPOSABLE=1 CAE_TEST_URL=http://127.0.0.1:8000 node tests/browser_smok
 ```
 
 `PLAYWRIGHT_MODULE` can point to an existing Playwright package, and `CHROME_PATH` can select an installed Chrome executable. Browser tests replace external sample image responses with a local image to keep them independent of third-party hosts. The app itself falls back to local artwork when image URLs fail.
+
+## Artist discovery and exhibitions
+
+- Search the artist directory by name or artwork type. Profiles include a biography, a reserved profile-photo area, artwork previews, and up to three similar artists, ranked by matching mediums. Placeholder seed photo URLs leave the profile picture blank.
+- The exhibition directory shows five cards per page across the full content area. Pagination keeps the remaining exhibitions accessible; opening a card shows its location and artwork.
+- Signed-in visitors see an account or studio link on the homepage instead of the artist sign-in prompt.
+- Artists can delete their own artwork from their public profile or studio after confirming. Deletion removes its exhibition placements too. Any artwork with a recorded sale is protected to preserve purchase history. Other users cannot delete it.
+
+Run `tests/profile_features.cjs` using the same disposable-database and Playwright environment described above to verify these flows. Optional `CAE_SCREENSHOT_DIR` saves desktop and mobile screenshots.

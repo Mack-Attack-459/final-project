@@ -12,8 +12,8 @@ assert os.environ.get('CAE_TEST_DISPOSABLE') == '1', 'Set CAE_TEST_DISPOSABLE=1 
 def client():
     return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
-def call(opener, path, data=None, status=200):
-    request = urllib.request.Request(BASE + '/api/' + path, data=json.dumps(data).encode() if data is not None else None, headers={'Content-Type': 'application/json'})
+def call(opener, path, data=None, status=200, method=None):
+    request = urllib.request.Request(BASE + '/api/' + path, data=json.dumps(data).encode() if data is not None else None, headers={'Content-Type': 'application/json'}, method=method)
     try:
         response = opener.open(request)
     except urllib.error.HTTPError as error:
@@ -68,7 +68,15 @@ stats = call(artist, 'artworks.php?mine=1')['stats']
 assert stats['sales'] == 1 and stats['exhibitions'] == 1, stats
 unsellable = call(artist, 'artworks.php', {**artwork, 'title': 'Not for sale ' + key, 'availability': 'Not for Sale', 'price': ''}, 201)['id']
 call(customer, 'purchases.php', {'artworkId': unsellable, 'confirmDemo': True}, 409)
+# Only the owning artist can delete; preserve all recorded sale history.
+call(visitor, 'artworks.php', {'artworkId': unsellable}, 401, method='DELETE')
+call(customer, 'artworks.php', {'artworkId': unsellable}, 403, method='DELETE')
+call(artist, 'artworks.php', {'artworkId': id}, 409, method='DELETE')
+call(admin, 'admin.php', {**placement, 'artworkId': unsellable, 'position': 2}, 201)
+call(artist, 'artworks.php', {'artworkId': unsellable}, method='DELETE')
+call(visitor, 'artworks.php?id=' + str(unsellable), status=404)
+assert len(call(visitor, 'exhibitions.php?id=' + str(show))['exhibition']['artworks']) == 1
 call(customer, 'auth.php', {'action': 'signout'})
 assert call(customer, 'auth.php')['user'] is None
 call(customer, 'purchases.php', status=401)
-print('PASS: sessions, roles, profiles, validation, artwork, exhibition placement, demo checkout, duplicate protection, purchase history, studio stats, sign-out')
+print('PASS: sessions, roles, profiles, validation, artwork, exhibition placement, demo checkout, duplicate protection, purchase history, studio stats, owner deletion and sale protection, sign-out')
