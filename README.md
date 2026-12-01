@@ -8,11 +8,11 @@ Prepared for the [README assignment and 50-point rubric](https://morganstate.ins
 
 **Team members:** Okikioluwa Popoola and Jesse Obasi.
 
-Campus Artwork Exhibit is a gallery website for the Morgan State University community. It addresses the need for a central place to discover student artists, browse artwork, find campus exhibitions, and keep artwork and sale records organized.
+Campus Artwork Exhibit is a gallery website for the Morgan State University community. It addresses the need for a central place to discover artists, browse artwork, find campus exhibitions, and keep artwork and sale records organized.
 
 The intended users are visitors exploring the gallery, student artists publishing their work, customers trying the demonstration purchase flow, and gallery administrators managing exhibition locations, artwork placements, and recorded sales.
 
-The application uses HTML, CSS, and JavaScript for its interface, PHP JSON endpoints for server-side operations, and MySQL for persistent data. It is a local academic demonstration. The images and inventory are sample content, and checkout does not collect payment information or charge money.
+The application uses HTML, CSS, and JavaScript for its interface, PHP JSON endpoints for server-side operations, and MySQL for persistent data. It is a local academic demonstration. Its artwork catalog uses public-domain collection works as demo listings, and inventory and checkout are samples that do not collect payment information or charge money.
 
 ## 2. Setup & Installation
 
@@ -77,6 +77,8 @@ For an **existing database created before account profile pictures were added**,
 
 This migration adds the optional account photo column and copies existing artist photo links into it without rebuilding tables. It is safe to re-run. A fresh import of the current `database.sql` already includes that column.
 
+For an **existing database created before the sourced artwork catalog was added**, first export a backup, then run `artwork_catalog_migration.sql` once against `campus_artwork_exhibit`. It adds the artwork source fields, updates the existing sample catalog, and inserts the additional CC0 works without dropping the database. Do not run this migration a second time; a fresh setup should import the current `database.sql` instead.
+
 ### C. Configure the database connection
 
 The connection is created in `api/common.php` using these defaults:
@@ -117,7 +119,7 @@ All primary keys are auto-incrementing integers. Foreign keys use `ON UPDATE CAS
 | `Account` | Identity, email, password hash, role, active/inactive status, optional profile-photo URL, and creation timestamp. Roles are Artist, Customer, or Administrator. | `account_id` | Unique `email`. |
 | `Artist` | Public artist display name, biography, artwork medium, and optional profile-photo URL. | `artist_id` | `account_id` → `Account.account_id`; unique `account_id` allows one artist profile per account. |
 | `Customer` | Customer profile and optional phone number. | `customer_id` | `account_id` → `Account.account_id`; unique `account_id` allows one customer profile per account. |
-| `Artwork` | Artist-owned title, description, medium, creation year, image URL, optional asking price, and availability. | `artwork_id` | `artist_id` → `Artist.artist_id`. |
+| `Artwork` | Artist-owned title, description, medium, creation date, image URL, source creator/record/credit/license, optional asking price, and availability. | `artwork_id` | `artist_id` → `Artist.artist_id`. |
 | `Location` | Gallery name, building, room, and street address. | `location_id` | No foreign keys. |
 | `Exhibition` | Exhibition title, description, start/end dates, Planned/Open/Closed status, and location. | `exhibition_id` | `location_id` → `Location.location_id`. |
 | `ExhibitionArtwork` | Bridge between exhibitions and artwork; stores the display label and position. | `exhibition_artwork_id` | `exhibition_id` → `Exhibition.exhibition_id`; `artwork_id` → `Artwork.artwork_id`; unique `(exhibition_id, artwork_id)` and `(exhibition_id, display_position)`. |
@@ -213,10 +215,10 @@ Images are **paths/URLs stored as text, not binary image data in MySQL**:
 - `Artist.profile_photo_url` stores the public artist photo URL.
 - `Account.profile_photo_url` stores the account photo URL. Artist photo updates through the application synchronize it with the public artist profile.
 - New image links are validated as HTTP(S) URLs. There is no image-file upload endpoint.
-- Bundled placeholder artwork and fonts live in `assets/`. The interface uses local image fallbacks when demo URLs fail; profile-picture areas remain blank when a photo is missing or unavailable.
+- Bundled local artwork fallbacks and fonts live in `assets/`. The seeded artwork records use public-domain images and source records from the Cleveland Museum of Art; the interface uses local fallbacks if a remote image is unavailable. Profile-picture areas remain blank when a photo is missing or unavailable.
 - Exhibition previews use the first placed artwork's image when available, with local demo images as fallbacks. They do not have a separate image column.
 
-The SQL seed includes example image URLs and fictional inventory. Local fallback images are demonstrations and do not identify real campus artists or actual works for sale.
+The SQL seed includes 50 CC0 artworks from the Cleveland Museum of Art Open Access collection, with five works for each of 10 artist profiles. These are sample gallery listings; the prices, inventory, and sales are not actual offers to sell the museum's works.
 
 ## 4. Features Implemented & Not Implemented
 
@@ -239,7 +241,7 @@ Public account creation offers Artist or Visitor/Customer roles; it does not cre
 | --- | --- |
 | Account creation and sign-in/out | Open **My account** or **Artist sign in**, sign in or create an Artist/Customer account, and use **Sign out** on the account page to end the session. |
 | Account profile picture and contact details | On **My account**, paste an image URL, review the preview, and select **Save details**. Clear the picture field and save to remove it. Customer accounts can also save a phone number. |
-| Collection and artwork details | Open **Collection**, filter by medium and availability, then select artwork to see its artist, description, price/status, and exhibition placements. |
+| Collection and artwork details | Open **Collection**, browse the 50 database-backed public-domain demo artworks, filter by medium and availability, then select artwork to see its artist, description, price/status, source credit, and exhibition placements. |
 | Artist search and public profiles | Open **Artists**, search by name or artwork type, and choose **View profile** for the biography, profile-picture area, artwork previews, and up to three similar artists ranked by medium. |
 | Exhibition browsing | Open **Exhibitions** to see five image-led cards per page. Use **Next/Previous** or open a card for its location and placed artwork. |
 | Artist profile editing | Sign in as an artist, open **My studio → Edit artist profile**, edit the display name, medium, biography, or photo URL, and save. **Preview artist profile** opens the public profile. |
@@ -293,7 +295,6 @@ CAE_TEST_DISPOSABLE=1 CAE_TEST_URL=http://127.0.0.1:8000 node tests/account_phot
 | --- | --- |
 | The database warning appears on GitHub Pages, `file://` pages, or a static-only server. | Run Apache/PHP and MySQL through MAMP and use `http://localhost:8888/final-project/`. A public database-backed deployment needs PHP/MySQL hosting. |
 | Missing account photo column on an older database causes API failures. | Apply `migrations/001_account_profile_photo.sql` to that database. Do not re-import the destructive schema script to fix an existing installation. |
-| Seed image URLs such as `example.edu` are placeholders; fallback images can differ from the listed artwork. | Use real reachable HTTP(S) image links for a more representative demonstration. Missing profile photos intentionally leave a blank placeholder. |
 | External images may fail, be removed, or be blocked by their host. | Use a direct image URL that the browser can load; the app provides artwork fallbacks. It does not store an uploaded copy. |
 | Existing artwork cannot be edited through the UI. | For work with no sale records, delete and re-register it, then ask the gallery administrator to place it again if needed. Work with sale records must remain in the database. |
 | The artist studio's decorative recent-sale panel is hidden rather than populated. | The completed-sale total is live; customer accounts can inspect their purchase-history records. |
@@ -348,7 +349,8 @@ final-project/
 | `api/exhibitions.php` | Exhibition list, preview image, location, and placed-artwork detail data. |
 | `api/purchases.php` | Customer purchase history and transactional fake checkout. |
 | `api/admin.php` | Administrator-only location/exhibition creation, artwork placement, and completed-sale recording. |
-| `database.sql` | Eight tables, keys/checks, eight triggers, sample data, and 15 numbered class demonstration queries. Its import resets the database. |
+| `database.sql` | Eight tables, keys/checks, eight triggers, sample data including 50 sourced CC0 artwork records, and 15 numbered class demonstration queries. Its import resets the database. |
+| `artwork_catalog_migration.sql` | One-time, non-destructive migration for an existing project database; backs up the database first and do not re-run after applying. |
 | `migrations/001_account_profile_photo.sql` | Non-destructive optional-photo-column upgrade for older databases. |
 | `tests/api_smoke.py` | API integration checks, including permissions, validation, sale protection, deletion, and photo persistence. |
 | `tests/browser_smoke.cjs` | Signup, collection filters, checkout, profiles, administration loading, and responsive regression checks. |
@@ -360,6 +362,7 @@ final-project/
 - **Project team:** Okikioluwa Popoola and Jesse Obasi, as listed in the project and submitted SQL script.
 - **Design reference:** the supplied [Campus Artwork Exhibit Figma prototype](https://www.figma.com/proto/tgMbWfvX1MpPEgJwy9UPmF/Campus-Artwork-Exhibit-%E2%80%94-Design-Concept?node-id=58-283). The implementation adapts this concept into responsive HTML/CSS and a PHP/MySQL application.
 - **Placeholder images:** the team confirmed that imagery is fake/demo content. Bundled raster images came from the supplied Figma concept and are not photographs or artwork credits for the fictional database artists. Separate original-image creator/source details were not provided.
+- **Artwork catalog and images:** 50 artworks (five each for Claude Monet, Vincent van Gogh, Pierre-Auguste Renoir, Rembrandt van Rijn, Edgar Degas, Katsushika Hokusai, Mary Cassatt, Paul Gauguin, Albrecht Dürer, and Camille Pissarro) use Cleveland Museum of Art Open Access records and CC0 images. Artwork titles, source links, and credit/license fields are stored in MySQL and served by the PHP API; they are not hard-coded into the page. See [Cleveland Museum of Art Open Access](https://www.clevelandart.org/open-access) and [Open Access API](https://www.clevelandart.org/open-access-api).
 - **DM Sans:** The DM Sans Project Authors; distributed under the SIL Open Font License. See [the bundled license](assets/OFL-DM-Sans.txt) and [font project](https://github.com/googlefonts/dm-fonts).
 - **Playfair Display:** The Playfair Display Project Authors; distributed under the SIL Open Font License. See [the bundled license](assets/OFL-Playfair-Display.txt) and [font project](https://github.com/clauseggers/Playfair-Display).
 - **AI assistance:** OpenAI ChatGPT/Codex was used to translate the supplied design into HTML/CSS, implement and revise JavaScript/PHP features, assist with database integration and the profile-photo migration, diagnose MAMP issues, create/run regression checks, and draft/reorganize this README. These were substantive implementation and documentation contributions, not only spelling corrections. The ER diagram was derived from `database.sql` with AI assistance.

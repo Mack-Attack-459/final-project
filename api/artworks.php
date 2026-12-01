@@ -4,7 +4,7 @@ require_once __DIR__ . '/common.php';
 
 try {
     if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-        $query = 'SELECT w.artwork_id AS id, w.artist_id, w.title, w.description, w.medium, w.creation_year AS year, w.image_url AS imageUrl, w.asking_price AS price, w.availability_status AS availability, ar.display_name AS artistName, ar.account_id AS ownerId FROM Artwork w JOIN Artist ar ON ar.artist_id = w.artist_id';
+        $query = 'SELECT w.artwork_id AS id, w.artist_id, w.title, w.description, w.medium, w.creation_year AS year, w.image_url AS imageUrl, w.asking_price AS price, w.availability_status AS availability, w.source_creator AS sourceCreator, w.source_url AS sourceUrl, w.source_credit AS sourceCredit, w.source_license AS sourceLicense, ar.display_name AS artistName, ar.account_id AS ownerId FROM Artwork w JOIN Artist ar ON ar.artist_id = w.artist_id';
         if (isset($_GET['id'])) {
             $id = filter_var($_GET['id'], FILTER_VALIDATE_INT);
             if (!$id) respond(['error' => 'Artwork ID is invalid.'], 400);
@@ -19,13 +19,55 @@ try {
             $item['exhibitions'] = $placements->get_result()->fetch_all(MYSQLI_ASSOC);
             respond(['artwork' => $item]);
         }
+        // Apply public collection filters in SQL so the database returns only matching artwork.
+        $conditions = [];
+        $values = [];
+        $types = '';
         if (($_GET['mine'] ?? '') === '1') {
             $user = require_role('Artist');
-            $query .= ' WHERE ar.account_id = ?';
-            $statement = db()->prepare($query . ' ORDER BY w.artwork_id DESC');
-            $statement->bind_param('i', $user['account_id']);
+            $conditions[] = 'ar.account_id = ?';
+            $values[] = $user['account_id'];
+            $types .= 'i';
         } else {
-            $statement = db()->prepare($query . ' ORDER BY w.artwork_id DESC');
+            $medium = (string)($_GET['medium'] ?? 'all');
+            $availability = (string)($_GET['availability'] ?? 'any');
+            if (!in_array($medium, ['all', 'painting', 'photo', 'other'], true)) {
+                respond(['error' => 'Choose a valid artwork medium filter.'], 400);
+            }
+            if (!in_array($availability, ['any', 'available', 'sold', 'unavailable'], true)) {
+                respond(['error' => 'Choose a valid artwork availability filter.'], 400);
+            }
+
+            $mediumPattern = '(paint|acrylic|oil|watercolou?r|gouache|tempera|photo|photograph|camera)';
+            if ($medium === 'painting') {
+                $conditions[] = "LOWER(w.medium) REGEXP '(paint|acrylic|oil|watercolou?r|gouache|tempera)'";
+            } elseif ($medium === 'photo') {
+                $conditions[] = "LOWER(w.medium) REGEXP '(photo|photograph|camera)'";
+            } elseif ($medium === 'other') {
+                $conditions[] = 'LOWER(w.medium) NOT REGEXP ?';
+                $values[] = $mediumPattern;
+                $types .= 's';
+            }
+
+            $availabilityValues = [
+                'available' => 'Available',
+                'sold' => 'Sold',
+                'unavailable' => 'Not for Sale',
+            ];
+            if ($availability !== 'any') {
+                $conditions[] = 'w.availability_status = ?';
+                $values[] = $availabilityValues[$availability];
+                $types .= 's';
+            }
+        }
+
+        $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
+        $statement = db()->prepare($query . $where . ' ORDER BY w.artwork_id DESC');
+        if ($values) {
+            // Bind all selected filters as parameters rather than inserting user input into SQL.
+            $bindValues = [$types];
+            foreach ($values as $index => $value) $bindValues[] = &$values[$index];
+            call_user_func_array([$statement, 'bind_param'], $bindValues);
         }
         $statement->execute();
         $items = $statement->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -95,7 +137,7 @@ try {
     $artist = $statement->get_result()->fetch_assoc();
     if (!$artist) respond(['error' => 'Artist profile was not found.'], 409);
     $statement = db()->prepare('INSERT INTO Artwork (artist_id, title, description, medium, creation_year, image_url, asking_price, availability_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-    $statement->bind_param('isssisss', $artist['artist_id'], $title, $description, $medium, $year, $image, $price, $availability);
+    $statement->bind_param('isssssss', $artist['artist_id'], $title, $description, $medium, $year, $image, $price, $availability);
     $statement->execute();
     respond(['ok' => true, 'id' => db()->insert_id], 201);
 } catch (Throwable $error) {

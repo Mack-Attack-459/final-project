@@ -207,19 +207,33 @@
   function bindCollectionFilters() {
     const collection = document.querySelector(".collection");
     if (!collection) return;
-    const apply = () => {
+    const grid = collection.querySelector(".art-grid");
+    let latestRequest = 0;
+    const apply = async () => {
       const medium = collection.querySelector('input[name="medium"]:checked')?.value || "all";
-      const status = collection.querySelector(".collection-meta select")?.value || "any";
-      let visible = 0;
-      collection.querySelectorAll(".art-grid .art-card").forEach(card => {
-        const show = (medium === "all" || card.classList.contains(medium)) && (status === "any" || card.classList.contains(status));
-        card.hidden = !show;
-        if (show) visible++;
-      });
+      const availability = collection.querySelector(".collection-meta select")?.value || "any";
+      const requestNumber = ++latestRequest;
+      const params = new URLSearchParams({ medium, availability });
       const count = collection.querySelector(".count");
-      if (count) count.textContent = `${visible} ${visible === 1 ? "artwork" : "artworks"}`;
+      if (count) count.textContent = "Loading artworks…";
+      if (grid) grid.setAttribute("aria-busy", "true");
+      try {
+        // Each filter change requests fresh matching rows from the PHP/MySQL backend.
+        const result = await api(`artworks.php?${params.toString()}`, { method: "GET" });
+        if (requestNumber !== latestRequest) return;
+        grid.innerHTML = result.artworks.map(artworkCard).join("") + '<p class="empty" hidden>No artwork matches these filters.</p>';
+        setupImageFallbacks(grid);
+        const visible = result.artworks.length;
+        if (count) count.textContent = `${visible} ${visible === 1 ? "artwork" : "artworks"}`;
+      } catch (error) {
+        if (requestNumber !== latestRequest) return;
+        if (count) count.textContent = "Could not load artwork";
+        reportBackendIssue(error);
+      } finally {
+        if (requestNumber === latestRequest && grid) grid.removeAttribute("aria-busy");
+      }
       const empty = collection.querySelector(".empty");
-      if (empty) empty.hidden = visible !== 0;
+      if (empty && count?.textContent !== "Could not load artwork") empty.hidden = Number.parseInt(count?.textContent || "0", 10) !== 0;
     };
     collection.querySelectorAll('input[name="medium"]').forEach(input => input.addEventListener("change", apply));
     collection.querySelector(".collection-meta select")?.addEventListener("change", apply);
@@ -229,11 +243,6 @@
   async function renderCollection() {
     const grid = document.querySelector(".collection .art-grid");
     if (!grid) return;
-    try {
-      const result = await api("artworks.php", { method: "GET" });
-      grid.innerHTML = result.artworks.map(artworkCard).join("") + '<p class="empty" hidden>No artwork matches these filters.</p>';
-      setupImageFallbacks(grid);
-    } catch (error) { reportBackendIssue(error); }
     bindCollectionFilters();
   }
 
@@ -438,6 +447,21 @@
       copy.querySelector("h2").textContent = `By ${item.artistName}`;
       copy.querySelector("h2 + p").textContent = `${item.medium} · ${item.year}`;
       copy.querySelector("h3 + p").textContent = item.description;
+      const sourceCredit = copy.querySelector(".source-credit");
+      if (sourceCredit) {
+        sourceCredit.replaceChildren();
+        sourceCredit.hidden = !item.sourceUrl;
+        if (item.sourceUrl) {
+          const attribution = document.createElement("span");
+          attribution.textContent = `${item.sourceCreator || item.artistName} · ${item.sourceCredit || item.sourceLicense || "Collection source"} `;
+          const sourceLink = document.createElement("a");
+          sourceLink.href = item.sourceUrl;
+          sourceLink.target = "_blank";
+          sourceLink.rel = "noopener noreferrer";
+          sourceLink.textContent = "View source record";
+          sourceCredit.append(attribution, sourceLink);
+        }
+      }
       const display = copy.querySelector(".display");
       display.hidden = !item.exhibitions?.length;
       if (item.exhibitions?.length) display.innerHTML = '<p class="eyebrow">ON DISPLAY</p>' + item.exhibitions.map(exhibition => `<h3><a href="exhibition.html?id=${Number(exhibition.id)}">${escapeHTML(exhibition.title)}</a></h3><p>${escapeHTML(exhibition.location)} · ${escapeHTML(exhibition.building)}, ${roomLabel(exhibition.room)} · Position ${Number(exhibition.position)}</p>`).join("");
