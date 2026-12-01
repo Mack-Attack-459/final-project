@@ -211,11 +211,11 @@ Other constraints enforce valid roles/statuses, nonnegative prices and amounts, 
 
 Images are **paths/URLs stored as text, not binary image data in MySQL**:
 
-- `Artwork.image_url` stores the artwork image URL.
+- `Artwork.image_url` stores a project-relative path for the 50 bundled artwork JPEGs in `assets/artworks/`. New artist submissions may use a validated HTTP(S) image URL.
 - `Artist.profile_photo_url` stores the public artist photo URL.
 - `Account.profile_photo_url` stores the account photo URL. Artist photo updates through the application synchronize it with the public artist profile.
 - New image links are validated as HTTP(S) URLs. There is no image-file upload endpoint.
-- Bundled local artwork fallbacks and fonts live in `assets/`. The seeded artwork records use public-domain images and source records from the Cleveland Museum of Art; the interface uses local fallbacks if a remote image is unavailable. Profile-picture areas remain blank when a photo is missing or unavailable.
+- Bundled local artwork fallbacks and fonts live in `assets/`. The seeded artwork records use bundled CC0 JPEGs from the Cleveland Museum of Art Open Access collection. Each `Artwork.image_url` is a database-stored relative path into `assets/artworks/`; `source_url`, `source_credit`, and `source_license` retain the museum record and credit information. Profile-photo links and artwork URLs added by artists may still be remote, and the interface keeps local fallback images for artwork. Profile-picture areas remain blank when a photo is missing or unavailable.
 - Exhibition previews use the first placed artwork's image when available, with local demo images as fallbacks. They do not have a separate image column.
 
 The SQL seed includes 50 CC0 artworks from the Cleveland Museum of Art Open Access collection, with five works for each of 10 artist profiles. These are sample gallery listings; the prices, inventory, and sales are not actual offers to sell the museum's works.
@@ -295,7 +295,7 @@ CAE_TEST_DISPOSABLE=1 CAE_TEST_URL=http://127.0.0.1:8000 node tests/account_phot
 | --- | --- |
 | The database warning appears on GitHub Pages, `file://` pages, or a static-only server. | Run Apache/PHP and MySQL through MAMP and use `http://localhost:8888/final-project/`. A public database-backed deployment needs PHP/MySQL hosting. |
 | Missing account photo column on an older database causes API failures. | Apply `migrations/001_account_profile_photo.sql` to that database. Do not re-import the destructive schema script to fix an existing installation. |
-| External images may fail, be removed, or be blocked by their host. | Use a direct image URL that the browser can load; the app provides artwork fallbacks. It does not store an uploaded copy. |
+| Artist-supplied remote artwork and profile-photo links may fail, be removed, or be blocked by their host. | Seed artwork is bundled locally; use a direct image URL that the browser can load for new submissions. |
 | Existing artwork cannot be edited through the UI. | For work with no sale records, delete and re-register it, then ask the gallery administrator to place it again if needed. Work with sale records must remain in the database. |
 | The artist studio's decorative recent-sale panel is hidden rather than populated. | The completed-sale total is live; customer accounts can inspect their purchase-history records. |
 | Similar-artist results are a simple medium/text match. | Matching mediums rank first; other artists fill remaining places. Fewer than three appear if there are too few other artist profiles. |
@@ -320,7 +320,7 @@ final-project/
 │   ├── exhibitions.php
 │   ├── purchases.php
 │   └── admin.php
-├── assets/                 Artwork placeholders, bundled fonts, and font licenses
+├── assets/                 50 bundled CC0 artwork JPEGs, local fallback images, bundled fonts, and font licenses
 ├── tests/
 │   ├── api_smoke.py
 │   ├── browser_smoke.cjs
